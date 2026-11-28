@@ -1,0 +1,516 @@
+<title>Engine Teardown</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: full-bleed 3D stage, floating part panel on the inline-start side, control dock at the bottom. */
+:root {
+  --bg: #e9ecef; --stage: #f3f5f7; --fg: #1b2430; --muted: #5b6878; --line: #c9d0d8;
+  --panel: rgba(255,255,255,.9); --accent: #2357d9; --accent-soft: #dfe7fb; --hot: #e0661b;
+  --f-display: "Readex Pro", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161c; --stage: #171c23; --fg: #e8edf3; --muted: #93a0b0; --line: #2c3540;
+  --panel: rgba(24,30,38,.92); --accent: #6d95ff; --accent-soft: #1f2b47; --hot: #ff8a3d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161c; --stage: #171c23; --fg: #e8edf3; --muted: #93a0b0; --line: #2c3540;
+  --panel: rgba(24,30,38,.92); --accent: #6d95ff; --accent-soft: #1f2b47; --hot: #ff8a3d; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); overflow: hidden; }
+#app { position: relative; height: 100%; background: radial-gradient(ellipse at 50% 40%, var(--stage), var(--bg) 75%); }
+canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+svg#leaders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#labels { position: absolute; inset: 0; pointer-events: none; }
+.lbl { position: absolute; font: 500 12px var(--f-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+  padding: 2px 8px; border-radius: 4px; white-space: nowrap; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; }
+.lbl.sel { border-color: var(--accent); color: var(--accent); }
+header.top { position: absolute; top: 0; inset-inline: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  padding-top: 14px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); pointer-events: none; }
+header.top h1 { margin: 0; font: 700 clamp(18px, 2.4vw, 26px) var(--f-display); text-wrap: balance; }
+header.top p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.spec { font: 500 11px var(--f-mono); color: var(--muted); text-align: end; line-height: 1.6; direction: ltr; }
+#panel { position: absolute; top: 84px; inset-inline-start: max(16px, env(safe-area-inset-right, 0px)); width: min(300px, calc(100% - 32px));
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; backdrop-filter: blur(8px); }
+#panel h2 { margin: 0; font: 700 18px var(--f-display); }
+#panel .en { font: 500 11px var(--f-mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; direction: ltr; text-align: end; }
+#panel dl { margin: 10px 0 0; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.6; }
+#panel dt { font-weight: 600; color: var(--muted); font-size: 12px; }
+#panel dd { margin: 0; }
+#panel button.x { float: inline-end; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+#dock { position: absolute; bottom: 0; inset-inline: 0; display: flex; flex-direction: column; gap: 10px;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#caption { align-self: center; max-width: 560px; text-align: center; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 14px; font-size: 14.5px; line-height: 1.6; }
+#caption b { color: var(--hot); font-family: var(--f-display); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.btn { font: 600 13.5px var(--f-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:focus-visible, .chip:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.slider { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-size: 13px; }
+.slider input { width: 150px; accent-color: var(--accent); }
+#parts { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.chip { flex: none; font: 500 12.5px var(--f-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.chip.sel { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.count { font: 500 11px var(--f-mono); color: var(--muted); }
+kbd { font: 500 11px var(--f-mono); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+@media (max-width: 640px) {
+  #panel { top: 64px; max-height: 38vh; overflow-y: auto; padding: 10px 14px; }
+  #panel dl { font-size: 13px; }
+  .spec { display: none; }
+  .slider input { width: 110px; }
+  .hint { display: none; }
+}
+</style>
+
+<div id="app" dir="rtl">
+  <canvas id="gl"></canvas>
+  <svg id="leaders"></svg>
+  <div id="labels"></div>
+  <header class="top">
+    <div>
+      <h1>محرك رباعي الأشواط، أسطوانة واحدة</h1>
+      <p>فكّك المحرك، اضغط على أي قطعة، أو شغّل الدورة لترى كيف يعمل.</p>
+    </div>
+    <div class="spec">DOHC · 2 valves · bore 86 mm<br>stroke 86 mm · CR 10.5:1<br><span id="rpm">crank 0°</span></div>
+  </header>
+  <aside id="panel" hidden aria-live="polite">
+    <button class="x" id="close" aria-label="إغلاق">×</button>
+    <div class="en" id="pEn"></div>
+    <h2 id="pName"></h2>
+    <dl>
+      <dt>وظيفتها</dt><dd id="pRole"></dd>
+      <dt>بتتصل بإيه</dt><dd id="pLink"></dd>
+    </dl>
+  </aside>
+  <div id="dock">
+    <div id="caption">اسحب لتدوير المحرك. حرّك شريط التفكيك أو اضغط <b>تشغيل الدورة</b>.</div>
+    <div class="row">
+      <button class="btn" id="learn" aria-pressed="false">تشغيل الدورة</button>
+      <button class="btn" id="run" aria-pressed="false">تشغيل المحرك</button>
+      <label class="slider" for="explode">تجميع <input type="range" id="explode" min="0" max="1" step="0.001" value="0"> تفكيك</label>
+      <button class="btn" id="anim">فكّك تلقائيًا</button>
+      <span class="count hint"><kbd>E</kbd> تفكيك · <kbd>R</kbd> إعادة · <kbd>Space</kbd> تشغيل</span>
+    </div>
+    <div id="parts" role="list"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- renderer / scene ----------
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
+camera.position.set(-7.5, 4.5, 9);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.target.set(0, 1.4, 0);
+controls.minDistance = 4; controls.maxDistance = 40;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a93a0, 0.75));
+const key = new THREE.DirectionalLight(0xffffff, 0.9);
+key.position.set(-6, 12, 8); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -10, right: 10, top: 14, bottom: -6, near: 1, far: 40 });
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xbcd0ff, 0.35); rim.position.set(8, 4, -6); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.16 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -3.4; floor.receiveShadow = true; scene.add(floor);
+
+// ---------- materials ----------
+const M = {
+  steel:  { color: 0x9aa3ad, metalness: 0.85, roughness: 0.35 },
+  dark:   { color: 0x3a4048, metalness: 0.6,  roughness: 0.5 },
+  alu:    { color: 0xc9ced4, metalness: 0.7,  roughness: 0.4 },
+  block:  { color: 0x8d99a8, metalness: 0.3,  roughness: 0.6, opacity: 0.22, transparent: true, depthWrite: false },
+  rubber: { color: 0x22262b, metalness: 0.1,  roughness: 0.9 },
+  copper: { color: 0xb8733e, metalness: 0.9,  roughness: 0.3 },
+  ceramic:{ color: 0xf0ede6, metalness: 0.0,  roughness: 0.35 },
+  red:    { color: 0xb3412c, metalness: 0.4,  roughness: 0.45 },
+  blue:   { color: 0x3c6fb0, metalness: 0.55, roughness: 0.4 },
+  rust:   { color: 0x8c5a3c, metalness: 0.7,  roughness: 0.55 },
+};
+function mesh(geo, matKey, pos, rot) {
+  const p = M[matKey];
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial(Object.assign({}, p)));
+  m.userData.baseOpacity = p.opacity ?? 1;
+  if (pos) m.position.set(...pos);
+  if (rot) m.rotation.set(...rot);
+  m.castShadow = !p.transparent; m.receiveShadow = true;
+  return m;
+}
+const cyl = (r, h, s = 32) => new THREE.CylinderGeometry(r, r, h, s);
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const Z90 = [Math.PI / 2, 0, 0];
+
+// ---------- geometry constants (scene units ≈ 1 : 86 mm bore/0.86) ----------
+const R = 0.45, L = 1.5;          // crank radius, rod length
+const HEAD_Y = 2.4, CAM_Y = 3.62;
+
+// ---------- parts ----------
+const parts = [];
+function part(id, info, explode, build) {
+  const g = new THREE.Group();
+  g.userData = Object.assign({ id, explode: new THREE.Vector3(...explode), base: new THREE.Vector3() }, info);
+  build(g);
+  scene.add(g); parts.push(g);
+  return g;
+}
+
+part('pan', { ar: 'حوض الزيت', en: 'Oil pan',
+  role: 'خزان الزيت أسفل المحرك. مضخة الزيت تسحب منه وتضخه لعمود الكرنك والكامات، ثم يرجع إليه بالجاذبية.',
+  link: 'مثبّت أسفل كتلة الأسطوانة بمسامير، وعمود الكرنك يدور فوقه مباشرة.' }, [0, -1.8, 0], g => {
+  g.add(mesh(box(1.7, 0.55, 1.5), 'dark', [0, -0.98, 0]));
+  g.add(mesh(box(1.86, 0.06, 1.66), 'dark', [0, -0.68, 0]));
+  g.add(mesh(cyl(0.07, 0.12, 6), 'steel', [0.5, -1.3, 0.3]));
+});
+
+part('block', { ar: 'كتلة الأسطوانة', en: 'Cylinder block',
+  role: 'الهيكل الرئيسي للمحرك. فيها جدار الأسطوانة الذي يتحرك فيه المكبس، ومجاري ماء التبريد، ومحامل عمود الكرنك.',
+  link: 'كل القطع تتركّب عليها: الرأس من فوق، حوض الزيت من تحت، وعمود الكرنك في محامل أسفلها.' }, [0, 0, -2.6], g => {
+  g.add(mesh(box(1.6, 3.05, 1.5), 'block', [0, 0.87, 0]));
+  const liner = mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.6, 40, 1, true), 'block', [0, 1.6, 0]);
+  liner.material.side = THREE.DoubleSide; liner.material.opacity = 0.32; liner.userData.baseOpacity = 0.32;
+  g.add(liner);
+});
+
+const crank = part('crank', { ar: 'عمود الكرنك', en: 'Crankshaft',
+  role: 'يحوّل حركة المكبس الخطية (فوق وتحت) إلى حركة دائرانية تدير العجلات. الأثقال المعاكسة توازن الاهتزاز.',
+  link: 'ذراع التوصيل يمسك في المرفق (crank pin)، وفي طرفه بكرة سير التوقيت التي تدير الكامات.' }, [0, -0.75, 0], g => {
+  g.add(mesh(cyl(0.13, 2.0), 'steel', [0, 0, 0.05], Z90));
+  for (const z of [-0.24, 0.24]) {
+    const web = mesh(box(0.34, 0.7, 0.12), 'steel', [0, 0.12, z]); g.add(web);
+    g.add(mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 32, 1, false, Math.PI * 0.62, Math.PI * 0.76), 'steel', [0, 0, z], Z90));
+  }
+  g.add(mesh(cyl(0.12, 0.5), 'alu', [0, R, 0], Z90)); // crank pin
+});
+
+const rod = part('rod', { ar: 'ذراع التوصيل', en: 'Connecting rod',
+  role: 'ينقل قوة الانفجار من المكبس إلى عمود الكرنك. طرفه الصغير يتأرجح مع المكبس وطرفه الكبير يلف مع المرفق.',
+  link: 'الطرف العلوي في بنز المكبس، والطرف السفلي حول مرفق عمود الكرنك.' }, [1.5, 0.4, 0], g => {
+  g.add(mesh(box(0.14, L - 0.3, 0.1), 'alu', [0, 0, 0]));
+  g.add(mesh(new THREE.TorusGeometry(0.16, 0.05, 12, 32), 'alu', [0, -L / 2, 0]));
+  g.add(mesh(new THREE.TorusGeometry(0.09, 0.04, 12, 24), 'alu', [0, L / 2, 0]));
+});
+
+const piston = part('piston', { ar: 'المكبس', en: 'Piston',
+  role: 'يستقبل ضغط الاحتراق ويتحرك لأسفل في شوط القدرة، ويضغط الخليط في شوط الضغط، ويطرد العادم.',
+  link: 'يتحرك داخل جدار الأسطوانة، ومتصل بذراع التوصيل عن طريق البنز.' }, [1.5, 1.6, 0], g => {
+  g.add(mesh(cyl(0.58, 0.6, 48), 'alu', [0, -0.05, 0]));
+  g.add(mesh(cyl(0.07, 1.0, 16), 'steel', [0, 0, 0], Z90)); // wrist pin
+});
+
+const rings = part('rings', { ar: 'شنابر المكبس', en: 'Piston rings',
+  role: 'تحبس ضغط الاحتراق فوق المكبس، وتكشط الزيت من جدار الأسطوانة حتى لا يحترق.',
+  link: 'مركّبة في مجاري حول رأس المكبس وتلامس جدار الأسطوانة.' }, [1.5, 2.35, 0], g => {
+  for (const y of [0.17, 0.08, -0.01]) g.add(mesh(new THREE.TorusGeometry(0.585, 0.022, 8, 48), y < 0 ? 'dark' : 'steel', [0, y, 0], [Math.PI / 2, 0, 0]));
+});
+
+part('head', { ar: 'رأس الأسطوانة', en: 'Cylinder head',
+  role: 'يقفل الأسطوانة من فوق ويكوّن غرفة الاحتراق. فيه فتحات السحب والعادم ومقاعد الصمامات.',
+  link: 'مربوط فوق الكتلة بجوان. تتركّب فيه الصمامات والكامات وشمعة الإشعال والمجاري.' }, [0, 2.4, 0], g => {
+  const h = mesh(box(1.7, 1.0, 1.5), 'alu', [0, HEAD_Y + 0.5, 0]);
+  h.material.opacity = 0.55; h.material.transparent = true; h.userData.baseOpacity = 0.55; h.castShadow = true;
+  g.add(h);
+  g.add(mesh(box(1.72, 0.04, 1.52), 'dark', [0, HEAD_Y + 0.01, 0])); // gasket
+});
+
+const valveIn = part('vin', { ar: 'صمام السحب', en: 'Intake valve',
+  role: 'يفتح في شوط السحب ليدخل خليط الهواء والوقود، ويقفل بإحكام في الضغط والقدرة.',
+  link: 'تدفعه كامة السحب لتحت، ويرجّعه الياي لفوق. يقع عند فتحة مجرى السحب.' }, [-1.1, 3.3, 0], g => buildValve(g, 'blue'));
+const valveEx = part('vex', { ar: 'صمام العادم', en: 'Exhaust valve',
+  role: 'يفتح في شوط العادم لتخرج الغازات المحترقة. أصغر قليلًا من صمام السحب ويتحمل حرارة أعلى.',
+  link: 'تدفعه كامة العادم، ويقع عند فتحة مجرى العادم.' }, [1.1, 3.3, 0], g => buildValve(g, 'red'));
+function buildValve(g, tint) {
+  const x = 0;
+  g.add(mesh(new THREE.CylinderGeometry(0.2, 0.12, 0.05, 32), 'steel', [x, HEAD_Y + 0.05, 0]));
+  g.add(mesh(cyl(0.035, 1.0, 12), 'steel', [x, HEAD_Y + 0.55, 0]));
+  const spring = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(
+    Array.from({ length: 60 }, (_, i) => new THREE.Vector3(Math.cos(i * 0.75) * 0.1, i * 0.0068, Math.sin(i * 0.75) * 0.1))), 120, 0.014, 6);
+  g.add(mesh(spring, tint, [x, HEAD_Y + 0.62, 0]));
+  g.add(mesh(cyl(0.12, 0.05, 20), tint, [x, HEAD_Y + 1.05, 0]));
+}
+valveIn.userData.offsetX = -0.3; valveEx.userData.offsetX = 0.3;
+
+const cams = part('cams', { ar: 'عمودا الكامات', en: 'Camshafts (DOHC)',
+  role: 'كل عمود عليه كامة بيضاوية تضغط على الصمام لتفتحه في التوقيت الصحيح. تدور بنصف سرعة عمود الكرنك.',
+  link: 'فوق الصمامات مباشرة، ويدارهم سير التوقيت من عمود الكرنك.' }, [0, 3.7, 0], g => {
+  for (const [x, tint] of [[-0.3, 'blue'], [0.3, 'red']]) {
+    const shaft = new THREE.Group(); shaft.position.set(x, CAM_Y, 0); shaft.userData.isCam = x;
+    shaft.add(mesh(cyl(0.06, 1.95, 16), 'steel', [0, 0, 0.1], Z90));
+    const lobe = mesh(cyl(0.11, 0.16, 32), tint, [0, 0.04, 0], Z90);
+    lobe.scale.set(1, 1, 1.45); // egg-shaped lobe
+    shaft.add(lobe);
+    g.add(shaft);
+  }
+});
+
+part('cover', { ar: 'غطاء الصمامات', en: 'Valve cover',
+  role: 'يقفل أعلى المحرك ليحبس زيت التزييت المتطاير من الكامات ويحمي الأجزاء من الغبار.',
+  link: 'مربوط فوق رأس الأسطوانة، وتخرج منه شمعة الإشعال.' }, [0, 4.9, 0], g => {
+  const c = mesh(box(1.7, 0.55, 1.5), 'dark', [0, 3.72, 0]);
+  c.material.opacity = 0.4; c.material.transparent = true; c.material.depthWrite = false; c.userData.baseOpacity = 0.4; c.castShadow = false;
+  g.add(c);
+});
+
+const plug = part('plug', { ar: 'شمعة الإشعال', en: 'Spark plug',
+  role: 'تطلق شرارة كهربائية في نهاية شوط الضغط فتشعل الخليط المضغوط وتبدأ شوط القدرة.',
+  link: 'متركّبة في وسط رأس الأسطوانة وطرفها داخل غرفة الاحتراق.' }, [0, 3.0, 2.2], g => {
+  g.add(mesh(cyl(0.045, 0.4, 12), 'steel', [0, HEAD_Y + 0.25, 0]));
+  g.add(mesh(cyl(0.08, 0.18, 6), 'steel', [0, HEAD_Y + 0.55, 0]));
+  g.add(mesh(cyl(0.06, 0.9, 16), 'ceramic', [0, HEAD_Y + 1.1, 0]));
+  g.add(mesh(cyl(0.03, 0.18, 8), 'steel', [0, HEAD_Y + 1.62, 0]));
+  const tip = mesh(new THREE.SphereGeometry(0.05, 12, 12), 'copper', [0, HEAD_Y + 0.04, 0]);
+  tip.userData.isTip = true; g.add(tip);
+});
+
+function pipe(points, r) {
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), 48, r, 20);
+}
+part('inman', { ar: 'مجرى السحب', en: 'Intake manifold',
+  role: 'يوصّل الهواء النظيف (والوقود من البخاخ) من الفلتر إلى فتحة صمام السحب.',
+  link: 'مربوط بجانب رأس الأسطوانة عند صمام السحب، وعليه بخاخ الوقود.' }, [-1.9, 2.4, 0], g => {
+  g.add(mesh(pipe([[-0.8, 2.7, 0], [-1.3, 2.85, 0], [-1.75, 3.2, 0], [-1.85, 3.8, 0]], 0.17), 'alu'));
+  g.add(mesh(box(0.08, 0.5, 0.5), 'alu', [-0.85, 2.7, 0]));
+  g.add(mesh(cyl(0.05, 0.35, 12), 'dark', [-1.35, 3.08, 0], [0, 0, -0.6])); // injector
+});
+part('exman', { ar: 'مجرى العادم', en: 'Exhaust manifold',
+  role: 'يجمع الغازات الساخنة الخارجة من صمام العادم ويوجهها إلى الشكمان.',
+  link: 'مربوط بجانب رأس الأسطوانة عند صمام العادم.' }, [1.9, 2.4, 0], g => {
+  g.add(mesh(pipe([[0.8, 2.7, 0], [1.3, 2.6, 0], [1.6, 2.1, 0], [1.65, 1.1, 0]], 0.16), 'rust'));
+  g.add(mesh(box(0.08, 0.5, 0.5), 'rust', [0.85, 2.7, 0]));
+});
+
+const belt = part('belt', { ar: 'سير التوقيت', en: 'Timing belt',
+  role: 'يربط عمود الكرنك بالكامات بحيث تفتح الصمامات في اللحظة الصحيحة. بكرة الكامات ضعف حجم بكرة الكرنك، فتدور بنصف السرعة.',
+  link: 'يلف حول بكرة الكرنك وبكرتي الكامات في مقدمة المحرك.' }, [0, 0, 2.2], g => {
+  const z = 1.0;
+  const pts = [[0, -0.19], [0.17, -0.06], [0.58, CAM_Y - 0.06], [0.42, CAM_Y + 0.26], [0, CAM_Y + 0.16], [-0.42, CAM_Y + 0.26], [-0.58, CAM_Y - 0.06], [-0.17, -0.06]]
+    .map(([x, y]) => new THREE.Vector3(x, y, z));
+  g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.2), 160, 0.035, 6, true), 'rubber'));
+  const mk = (x, y, r) => {
+    const p = new THREE.Group(); p.position.set(x, y, z);
+    p.add(mesh(cyl(r, 0.1, 36), 'steel', [0, 0, 0], Z90));
+    p.add(mesh(box(r * 1.6, 0.03, 0.12), 'dark', [0, 0, 0])); // marker so rotation is visible
+    g.add(p); return p;
+  };
+  g.userData.pulleys = { crank: mk(0, 0, 0.15), camIn: mk(-0.3, CAM_Y, 0.28), camEx: mk(0.3, CAM_Y, 0.28) };
+});
+
+// combustion glow (not a part)
+const glow = new THREE.PointLight(0xff8a3d, 0, 3);
+glow.position.set(0, HEAD_Y - 0.1, 0); scene.add(glow);
+const mix = new THREE.Mesh(new THREE.CylinderGeometry(0.57, 0.57, 1, 40), new THREE.MeshBasicMaterial({ color: 0x6d95ff, transparent: true, opacity: 0, depthWrite: false }));
+scene.add(mix);
+
+// ---------- state ----------
+let phase = 0;           // 0 .. 4π (one full 4-stroke cycle = 720° crank)
+let explodeVal = 0, explodeTarget = null;
+let running = false, learning = false, selected = null;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const TAU = Math.PI * 2;
+
+function valveLift(kind) {
+  const p = ((phase % (2 * TAU)) + 2 * TAU) % (2 * TAU);
+  const w = 0.22;
+  if (kind === 'in')  return p < Math.PI + w ? Math.max(0, Math.sin((p + w * 0.2) / (Math.PI + w) * Math.PI)) * 0.2 : 0;
+  if (kind === 'ex')  return p > 3 * Math.PI - w ? Math.max(0, Math.sin((p - (3 * Math.PI - w)) / (Math.PI + w) * Math.PI)) * 0.2 : 0;
+}
+function stroke() { return Math.floor((((phase % (2 * TAU)) + 2 * TAU) % (2 * TAU)) / Math.PI); }
+
+function pose() {
+  const e = ease(explodeVal);
+  const th = phase;
+  const pinX = R * Math.sin(th), pinY = R * Math.cos(th);
+  const wristY = pinY + Math.sqrt(L * L - pinX * pinX);
+  for (const g of parts) g.position.copy(g.userData.explode).multiplyScalar(e);
+  crank.rotation.z = -th;
+  piston.position.y += wristY;
+  rings.position.y += wristY;
+  rod.position.x += pinX / 2; rod.position.y += (pinY + wristY) / 2;
+  rod.rotation.z = Math.atan2(pinX, wristY - pinY);
+  valveIn.position.x += -0.3; valveIn.position.y -= valveLift('in');
+  valveEx.position.x += 0.3;  valveEx.position.y -= valveLift('ex');
+  const camA = th / 2;
+  cams.children.forEach(s => { s.rotation.z = camA + (s.userData.isCam < 0 ? 0.75 * Math.PI : -0.75 * Math.PI) + Math.PI; });
+  const pl = belt.userData.pulleys;
+  pl.crank.rotation.z = -th; pl.camIn.rotation.z = -camA; pl.camEx.rotation.z = -camA;
+  // gas in the chamber during the cycle demo
+  const s = stroke(), top = wristY + 0.25, h = Math.max(0.02, HEAD_Y - top);
+  mix.scale.y = h; mix.position.set(0, top + h / 2, 0);
+  const show = learning && e < 0.05;
+  mix.material.color.set([0x6d95ff, 0x8fb0ff, 0xff8a3d, 0x9aa0a6][s]);
+  mix.material.opacity = show ? [0.25, 0.38, 0.45, 0.22][s] : 0;
+  const p = ((phase % (2 * TAU)) + 2 * TAU) % (2 * TAU);
+  const flash = (show || running) && p > TAU - 0.05 && p < TAU + 0.6 ? 1 - (p - TAU + 0.05) / 0.65 : 0;
+  glow.intensity = flash * 4;
+  plug.children.forEach(m => { if (m.userData.isTip) m.material.emissive.setRGB(flash, flash * 0.55, flash * 0.2); });
+  $('rpm').textContent = `crank ${Math.round(((th * 180 / Math.PI) % 720 + 720) % 720)}° / 720°`;
+}
+
+// ---------- highlight / selection ----------
+function setHighlight(ids) {
+  const on = ids && ids.length ? new Set(ids) : null;
+  const accent = new THREE.Color(css('--accent') || '#2357d9');
+  for (const g of parts) {
+    const hit = !on || on.has(g.userData.id);
+    g.traverse(m => {
+      if (!m.isMesh) return;
+      const base = m.userData.baseOpacity;
+      m.material.transparent = base < 1 || !hit;
+      m.material.opacity = hit ? base : base * 0.3;
+      m.material.depthWrite = hit && base === 1;
+      if (!m.userData.isTip) m.material.emissive.copy(on && hit && selected ? accent : new THREE.Color(0)).multiplyScalar(0.28);
+    });
+  }
+}
+function select(id) {
+  selected = id;
+  const g = parts.find(p => p.userData.id === id);
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('sel', c.dataset.id === id));
+  if (!g) { $('panel').hidden = true; setHighlight(null); return; }
+  $('pName').textContent = g.userData.ar; $('pEn').textContent = g.userData.en;
+  $('pRole').textContent = g.userData.role; $('pLink').textContent = g.userData.link;
+  $('panel').hidden = false;
+  setHighlight([id]);
+}
+$('close').onclick = () => select(null);
+
+// parts list
+$('parts').innerHTML = parts.map(p => `<button class="chip" role="listitem" data-id="${p.userData.id}">${p.userData.ar}</button>`).join('') +
+  `<span class="count" style="align-self:center;flex:none">${parts.length} قطعة</span>`;
+$('parts').addEventListener('click', ev => { const b = ev.target.closest('.chip'); if (b) select(selected === b.dataset.id ? null : b.dataset.id); });
+
+// picking
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let downAt = null;
+canvas.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
+canvas.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const r = canvas.getBoundingClientRect();
+  ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObjects(parts, true).filter(h => h.object.material.opacity > 0.3 || h.object.userData.baseOpacity < 1);
+  // prefer opaque parts over the glass block/head
+  hits.sort((a, b) => (a.object.userData.baseOpacity < 1) - (b.object.userData.baseOpacity < 1) || a.distance - b.distance);
+  let o = hits[0]?.object; while (o && !o.userData.id) o = o.parent;
+  select(o ? (selected === o.userData.id ? null : o.userData.id) : null);
+});
+
+// ---------- explode controls ----------
+const slider = $('explode');
+slider.addEventListener('input', () => { explodeTarget = null; explodeVal = +slider.value; });
+$('anim').onclick = () => { explodeTarget = explodeVal > 0.5 ? 0 : 1; };
+function reset() { explodeTarget = 0; select(null); stopLearn(); running = false; $('run').setAttribute('aria-pressed', 'false'); }
+
+$('run').onclick = () => { running = !running; $('run').setAttribute('aria-pressed', running); };
+
+// ---------- learn mode (the four strokes) ----------
+const STEPS = [
+  { t: 'السحب', d: 'المكبس ينزل وصمام السحب مفتوح، فيدخل خليط الهواء والوقود للأسطوانة.', ids: ['piston', 'vin', 'inman', 'cams'] },
+  { t: 'الضغط', d: 'الصمامان مقفولان والمكبس يطلع، فينضغط الخليط حوالي عشر مرات.', ids: ['piston', 'rings', 'head'] },
+  { t: 'القدرة', d: 'الشمعة تشعل الخليط، والضغط يدفع المكبس لتحت فيدير عمود الكرنك. هذا الشوط الوحيد الذي يعطي قوة.', ids: ['plug', 'piston', 'rod', 'crank'] },
+  { t: 'العادم', d: 'صمام العادم يفتح والمكبس يطلع ويطرد الغازات المحترقة. بعدها تبدأ الدورة من جديد.', ids: ['vex', 'exman', 'piston', 'cams'] },
+];
+let lastStroke = -1;
+function stopLearn() { learning = false; $('learn').setAttribute('aria-pressed', 'false'); lastStroke = -1; setHighlight(selected ? [selected] : null); }
+$('learn').onclick = () => {
+  if (learning) { stopLearn(); $('caption').innerHTML = 'تم إيقاف الدورة.'; return; }
+  learning = true; running = false; $('run').setAttribute('aria-pressed', 'false');
+  $('learn').setAttribute('aria-pressed', 'true'); select(null); explodeTarget = 0; phase = 0; lastStroke = -1;
+};
+
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.key !== ' ') return;
+  if (e.key === 'e' || e.key === 'E' || e.key === 'ث') { explodeTarget = explodeVal > 0.5 ? 0 : 1; }
+  else if (e.key === 'r' || e.key === 'R' || e.key === 'ق') reset();
+  else if (e.key === ' ') { e.preventDefault(); $('run').click(); }
+  else if (e.key === 'Escape') select(null);
+});
+
+// ---------- labels with leader lines ----------
+const labelsEl = $('labels'), svg = $('leaders');
+labelsEl.innerHTML = parts.map(p => `<div class="lbl" data-id="${p.userData.id}">${p.userData.ar}</div>`).join('');
+labelsEl.addEventListener('click', ev => { const l = ev.target.closest('.lbl'); if (l) select(l.dataset.id); });
+const tmpBox = new THREE.Box3(), tmpV = new THREE.Vector3();
+function drawLabels(w, h) {
+  const vis = explodeVal > 0.35;
+  let lines = '';
+  const narrow = w < 640;
+  for (const el of labelsEl.children) {
+    const g = parts.find(p => p.userData.id === el.dataset.id);
+    const show = vis && (!narrow || el.dataset.id === selected);
+    el.hidden = !show; el.classList.toggle('sel', el.dataset.id === selected);
+    if (!show) continue;
+    tmpBox.setFromObject(g); tmpBox.getCenter(tmpV); tmpV.project(camera);
+    const x = (tmpV.x + 1) / 2 * w, y = (1 - tmpV.y) / 2 * h;
+    const side = x < w / 2 ? -1 : 1;
+    const lx = x + side * 46, ly = y - 26;
+    el.style.left = lx + 'px'; el.style.top = ly + 'px';
+    lines += `<line x1="${x}" y1="${y}" x2="${lx}" y2="${ly}" stroke="var(--muted)" stroke-width="1"/><circle cx="${x}" cy="${y}" r="2.5" fill="var(--fg)"/>`;
+  }
+  svg.innerHTML = lines;
+}
+
+// ---------- camera framing follows the explode amount ----------
+let lastFrameE = -1;
+function frameCamera() {
+  const e = ease(explodeVal);
+  if (Math.abs(e - lastFrameE) < 1e-4) return;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const narrow = innerWidth < 640 ? 1.35 : 1;
+  controls.target.set(0, 1.3 + 1.6 * e, 0);
+  camera.position.copy(controls.target).addScaledVector(dir, (11.5 + 11 * e) * narrow);
+  lastFrameE = e;
+}
+
+// ---------- loop ----------
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); lastFrameE = -1;
+}
+addEventListener('resize', resize); resize();
+
+let prev = performance.now();
+function tick(now) {
+  const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+  if (explodeTarget !== null) {
+    const step = reduced ? 1 : dt / 1.4;
+    explodeVal += Math.sign(explodeTarget - explodeVal) * Math.min(step, Math.abs(explodeTarget - explodeVal));
+    if (explodeVal === explodeTarget) explodeTarget = null;
+    slider.value = explodeVal;
+  }
+  if (running) phase += dt * (reduced ? 2 : 9);
+  if (learning) {
+    phase += dt * (reduced ? 0.6 : 1.1);
+    const s = stroke();
+    if (s !== lastStroke) {
+      lastStroke = s;
+      const st = STEPS[s];
+      $('caption').innerHTML = `<b>${s + 1}. ${st.t}</b> · ${st.d}`;
+      setHighlight(st.ids);
+    }
+  }
+  frameCamera();
+  pose();
+  controls.update();
+  renderer.render(scene, camera);
+  drawLabels(canvas.clientWidth, canvas.clientHeight);
+  requestAnimationFrame(tick);
+}
+pose(); requestAnimationFrame(tick);
+window.__engine = { set: (e, ph, sel) => { explodeVal = e; slider.value = e; if (ph != null) phase = ph; if (sel !== undefined) select(sel); }, learn: () => $('learn').click() };
+})();
+</script>
