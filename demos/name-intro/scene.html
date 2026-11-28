@@ -1,0 +1,134 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Poiret+One&family=Reem+Kufi:wght@500&display=block">
+<style>
+  html,body{margin:0;background:#07080a}
+  #stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#16130d 0%,#07080a 70%)}
+  canvas{position:absolute;inset:0}
+  .t{position:absolute;left:0;right:0;text-align:center;white-space:nowrap}
+  .gold{background:linear-gradient(100deg,#8a6424 0%,#d8b465 35%,#fff3cc 50%,#d8b465 65%,#8a6424 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+  #first{top:1300px;font:150px "Limelight",serif;letter-spacing:.06em}
+  #first span{display:inline-block}
+  #last{top:1505px;font:66px "Poiret One",serif;letter-spacing:.42em;padding-left:.42em;font-weight:700}
+  #ar{top:1625px;font:500 64px "Reem Kufi",sans-serif;direction:rtl}
+  #est{top:1790px;font:28px "Poiret One",serif;letter-spacing:.6em;padding-left:.6em;color:#b8954f}
+</style></head><body>
+<div id="stage">
+  <canvas id="c" width="1080" height="1920"></canvas>
+  <div class="t" id="first"></div>
+  <div class="t gold" id="last">ELHALAWANY</div>
+  <div class="t gold" id="ar">محمود الحلواني</div>
+  <div class="t" id="est">EST · MMXXVI</div>
+</div>
+<script>
+const W=1080,H=1920,CX=540,LY=860; // light point / arch centre
+const ctx=document.getElementById('c').getContext('2d');
+const first=document.getElementById('first');
+first.innerHTML=[...'MAHMOUD'].map(ch=>`<span class="gold">${ch}</span>`).join('');
+const letters=[...first.children];
+const $=id=>document.getElementById(id);
+const clamp=x=>Math.max(0,Math.min(1,x));
+const seg=(t,a,b)=>clamp((t-a)/(b-a));
+const outExpo=x=>x>=1?1:1-Math.pow(2,-10*x);
+const inOut=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const outBack=x=>1+2.2*Math.pow(x-1,3)+1.2*Math.pow(x-1,2);
+const GOLD='#d8b465';
+
+function halfArch(w,top,bottom,side,p){ // side -1 left, +1 right; draws from bottom up to apex
+  const straight=bottom-top, arc=Math.PI*w/2, len=straight+arc;
+  ctx.beginPath(); ctx.moveTo(CX+side*w,bottom); ctx.lineTo(CX+side*w,top);
+  if(side<0) ctx.arc(CX,top,w,Math.PI,1.5*Math.PI); else ctx.arc(CX,top,w,0,-0.5*Math.PI,true);
+  ctx.setLineDash([len*p,len+10]); ctx.stroke(); ctx.setLineDash([]);
+}
+function ziggurat(p,alpha){ // stepped outline around the arches
+  const steps=[[470,1330],[470,620],[420,620],[420,520],[360,520],[360,440],[290,440],[290,380],[0,380]];
+  for(const s of[-1,1]){
+    ctx.beginPath(); let len=0,prev=null;
+    const pts=steps.map(([x,y])=>[CX+s*x,y]);
+    for(const q of pts){ if(prev) len+=Math.hypot(q[0]-prev[0],q[1]-prev[1]); prev=q; }
+    ctx.moveTo(...pts[0]); pts.slice(1).forEach(q=>ctx.lineTo(...q));
+    ctx.globalAlpha=alpha; ctx.setLineDash([len*p,len+10]); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
+  }
+}
+function render(t){
+  const out=1-inOut(seg(t,7.05,7.85));           // global fade for outro
+  ctx.clearRect(0,0,W,H);
+  ctx.lineCap='square';
+  // 1. sunburst rays
+  const rp=outExpo(seg(t,0.25,1.9)), rot=t*0.018;
+  for(let i=0;i<64;i++){
+    const a=rot+i/64*Math.PI*2, r0=40+60*rp, r1=1500*rp;
+    ctx.strokeStyle=GOLD; ctx.lineWidth=i%2?1:2.2; ctx.globalAlpha=(i%2?0.14:0.3)*out;
+    ctx.beginPath(); ctx.moveTo(CX+Math.cos(a)*r0,LY+Math.sin(a)*r0); ctx.lineTo(CX+Math.cos(a)*r1,LY+Math.sin(a)*r1); ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  // dark plinth behind text so rays don't fight the name
+  const g=ctx.createLinearGradient(0,1180,0,1920); g.addColorStop(0,'rgba(7,8,10,0)'); g.addColorStop(.25,'rgba(7,8,10,.92)'); g.addColorStop(1,'rgba(7,8,10,1)');
+  ctx.fillStyle=g; ctx.fillRect(0,1180,W,740);
+  // 2. frame border (double line)
+  const fp=inOut(seg(t,0.4,1.8));
+  ctx.strokeStyle=GOLD; ctx.globalAlpha=out;
+  for(const [ins,lw] of [[54,3],[72,1]]){
+    ctx.lineWidth=lw; const w=W-2*ins,h=H-2*ins,len=2*(w+h);
+    ctx.beginPath(); ctx.moveTo(CX,ins); ctx.lineTo(W-ins,ins); ctx.lineTo(W-ins,H-ins); ctx.lineTo(ins,H-ins); ctx.lineTo(ins,ins); ctx.closePath();
+    ctx.setLineDash([len*fp,len+10]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // corner fans
+  const cf=outExpo(seg(t,1.4,2.4));
+  for(const [x,y,a0] of [[72,72,0],[W-72,72,Math.PI/2],[W-72,H-72,Math.PI],[72,H-72,1.5*Math.PI]]){
+    for(let k=1;k<=3;k++){ ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(x,y,34*k*cf,a0,a0+Math.PI/2); ctx.stroke(); }
+  }
+  // 3. arches + ziggurat
+  ctx.lineWidth=2.5;
+  [[250,0.6],[300,0.75],[350,0.9]].forEach(([w,s],i)=>{
+    const p=inOut(seg(t,s,s+1.3));
+    ctx.lineWidth=i===2?3:1.5; halfArch(w,LY,1250,-1,p); halfArch(w,LY,1250,1,p);
+  });
+  ctx.lineWidth=1.5; ziggurat(inOut(seg(t,1.2,2.6)),0.8*out);
+  // base line under arches
+  const bl=outExpo(seg(t,1.6,2.4));
+  ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(CX-470*bl,1250); ctx.lineTo(CX+470*bl,1250); ctx.stroke();
+  // inner steps (stairs) inside the arch
+  for(let k=0;k<5;k++){
+    const p=outExpo(seg(t,1.9+k*0.08,2.6+k*0.08)), w=(240-k*40)*p, y=1250-k*22;
+    ctx.globalAlpha=0.7*out; ctx.lineWidth=1.2; ctx.beginPath(); ctx.moveTo(CX-w,y); ctx.lineTo(CX+w,y); ctx.stroke();
+  }
+  ctx.globalAlpha=out;
+  // 4. the light: a four-point star that blooms, then collapses at the end
+  const lp=outExpo(seg(t,0.0,0.9)), collapse=seg(t,7.4,7.95);
+  const pulse=1+0.06*Math.sin(t*3.2), sz=(70*lp*pulse)*(1-collapse)+ (collapse>0&&collapse<1?20*Math.sin(collapse*Math.PI):0);
+  const halo=ctx.createRadialGradient(CX,LY,0,CX,LY,sz*4.5+1);
+  halo.addColorStop(0,'rgba(255,240,200,.85)'); halo.addColorStop(.25,'rgba(232,190,100,.35)'); halo.addColorStop(1,'rgba(232,190,100,0)');
+  ctx.globalAlpha=1; ctx.fillStyle=halo; ctx.beginPath(); ctx.arc(CX,LY,sz*4.5+1,0,7); ctx.fill();
+  ctx.fillStyle='#fff6dc'; ctx.beginPath();
+  for(let i=0;i<8;i++){ const a=i*Math.PI/4-Math.PI/2, r=i%2?sz*0.16:sz; ctx.lineTo(CX+Math.cos(a)*r,LY+Math.sin(a)*r); }
+  ctx.closePath(); ctx.fill();
+  // 5. rule with diamond between first and last name
+  ctx.globalAlpha=out; ctx.strokeStyle=GOLD; ctx.fillStyle=GOLD;
+  const rl=outExpo(seg(t,3.0,3.9));
+  ctx.lineWidth=1.5;
+  for(const s of[-1,1]){ ctx.beginPath(); ctx.moveTo(CX+s*26,1475); ctx.lineTo(CX+s*(26+330*rl),1475); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(CX+s*26,1483); ctx.lineTo(CX+s*(26+250*rl),1483); ctx.stroke(); }
+  const dm=outBack(seg(t,3.2,3.7))*14;
+  ctx.beginPath(); ctx.moveTo(CX,1479-dm); ctx.lineTo(CX+dm,1479); ctx.lineTo(CX,1479+dm); ctx.lineTo(CX-dm,1479); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha=1;
+
+  // ---- type ----
+  letters.forEach((el,i)=>{
+    const p=seg(t,2.05+i*0.09,2.75+i*0.09);
+    el.style.opacity=p*out; el.style.transform=`translateY(${(1-outExpo(p))*60}px)`;
+    el.style.filter=`blur(${(1-p)*8}px)`;
+  });
+  first.style.letterSpacing=(0.06+0.04*(1-outExpo(seg(t,2.0,3.6))))+'em';
+  const lp2=seg(t,3.4,4.3);
+  $('last').style.opacity=lp2*out; $('last').style.letterSpacing=(0.42+0.3*(1-outExpo(lp2)))+'em';
+  const ap=seg(t,4.1,4.9);
+  $('ar').style.opacity=ap*out; $('ar').style.transform=`translateY(${(1-outExpo(ap))*24}px)`;
+  $('est').style.opacity=seg(t,4.8,5.6)*out;
+  // shimmer sweep across the gold type, twice
+  const sh=(1-seg(t,4.6,5.9))*100 + (seg(t,5.9,6.0))*100 - seg(t,6.0,7.0)*100;
+  letters.forEach((el,i)=>el.style.backgroundPosition=`${sh+i*6}% 0`);
+  for(const el of [$('last'),$('ar')]) el.style.backgroundPosition=`${sh}% 0`;
+}
+window.render=render; render(0);
+</script></body></html>
