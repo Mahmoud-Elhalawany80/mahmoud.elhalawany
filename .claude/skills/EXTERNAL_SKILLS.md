@@ -9,6 +9,9 @@ Copied from public GitHub repos on 2026-12-15 (shallow clone of the default bran
 | remotion-* (13) | github.com/remotion-dev/skills | see upstream | none |
 | cut-silences, cut-mistakes, edit-video, short-form-edit, video-storytelling, hyperframes*, gsap, make-a-video, motion-showreel, style-library, website-to-hyperframes | github.com/nateherkai/herk-edit-kit | MIT | short-form-video (legacy, needs their example files) |
 | directing-stickman-videos | github.com/doorlessai/stickman-video-director | MIT | assets (~700 MB), examples, tests |
+| cinetic, cinetic-studio | github.com/Leonxlnx/cinetic (v3.0.0) | MIT | docs, examples, evals, launch film |
+
+Studio scripts need: `pip install numpy scipy skia-python uharfbuzz opencv-python-headless` + FFmpeg.
 
 Heavy assets: run `scripts/fetch-skill-assets.sh` (both) or with `stickman` / `shotcraft`.
 
