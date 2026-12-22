@@ -12,6 +12,7 @@ Copied from public GitHub repos on 2026-12-15 (shallow clone of the default bran
 | cinetic, cinetic-studio | github.com/Leonxlnx/cinetic (v3.0.0) | MIT | docs, examples, evals, launch film |
 | lemo-opuscar (launcher: clones the 99-style library to ~/lemo-opuscar on first use) | github.com/lemomo-ai/lemo-opuscar | code MIT, docs CC BY-NC 4.0; films you make are yours, commercial included | the library itself (fetched by scripts/setup.sh) |
 | pixelfx | github.com/patch-gg/pixelfx | MIT | library checkout (skill clones it when used) |
+| motionforge (toolkit vendored at /motionforge, launcher skill .claude/skills/motionforge) | github.com/aykutucesai/motionforge | MIT | docs, examples, preview GIFs |
 
 Studio scripts need: `pip install numpy scipy skia-python uharfbuzz opencv-python-headless` + FFmpeg.
 
