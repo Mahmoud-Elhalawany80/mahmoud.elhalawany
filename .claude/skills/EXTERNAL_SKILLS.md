@@ -10,6 +10,8 @@ Copied from public GitHub repos on 2026-12-15 (shallow clone of the default bran
 | cut-silences, cut-mistakes, edit-video, short-form-edit, video-storytelling, hyperframes*, gsap, make-a-video, motion-showreel, style-library, website-to-hyperframes | github.com/nateherkai/herk-edit-kit | MIT | short-form-video (legacy, needs their example files) |
 | directing-stickman-videos | github.com/doorlessai/stickman-video-director | MIT | assets (~700 MB), examples, tests |
 | cinetic, cinetic-studio | github.com/Leonxlnx/cinetic (v3.0.0) | MIT | docs, examples, evals, launch film |
+| lemo-opuscar (launcher: clones the 99-style library to ~/lemo-opuscar on first use) | github.com/lemomo-ai/lemo-opuscar | code MIT, docs CC BY-NC 4.0; films you make are yours, commercial included | the library itself (fetched by scripts/setup.sh) |
+| pixelfx | github.com/patch-gg/pixelfx | MIT | library checkout (skill clones it when used) |
 
 Studio scripts need: `pip install numpy scipy skia-python uharfbuzz opencv-python-headless` + FFmpeg.
 
