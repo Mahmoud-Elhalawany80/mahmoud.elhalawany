@@ -14,6 +14,13 @@ Copied from public GitHub repos on 2026-12-15 (shallow clone of the default bran
 | pixelfx | github.com/patch-gg/pixelfx | MIT | library checkout (skill clones it when used) |
 | motionforge (toolkit vendored at /motionforge, launcher skill .claude/skills/motionforge) | github.com/aykutucesai/motionforge | MIT | docs, examples, preview GIFs |
 | rea-video (CLI: pip install from the repo, extra [ocr]) | github.com/JuneYaooo/rea-video | Apache-2.0 | docs, eval, i18n |
+| hyperframes, hyperframes-cli, hyperframes-registry, reverse-any-video, style-sampling | github.com/heygen-com/hyperframes (official; replaced the edit-kit copies, older reference files kept for website-to-hyperframes) | Apache-2.0 | other skills |
+| gsap-* (8) | github.com/greensock/gsap-skills | MIT | none |
+| motion-principles (renamed from motion-design to avoid a clash) | github.com/LottieFiles/motion-design-skill | MIT | none |
+| reanimate | github.com/NiazMorshed2007/reanimate | MIT | none |
+| motionmaxxing | github.com/Tejashmakwana/motionmaxxing | Apache-2.0 | docs |
+| explainer-video (clones its template library to ~/.cache on first use) | github.com/doorlessai/explainer-video | MIT | library |
+| cartoon-3d-short | github.com/mromidev/claude-animated-shorts | MIT | references/sheets (reference images) |
 
 Studio scripts need: `pip install numpy scipy skia-python uharfbuzz opencv-python-headless` + FFmpeg.
 
@@ -22,4 +29,5 @@ Heavy assets: run `scripts/fetch-skill-assets.sh` (both) or with `stickman` / `s
 Notes:
 - motion-showreel calls paid APIs (kie.ai, ElevenLabs) only when run with KIE_API_KEY / ELEVENLABS_API_KEY set.
 - motion-showreel's description was quoted so its YAML header parses; no other upstream edits.
-- Not installed: OpenMotion (a hosted MCP service with OAuth sign-in, not a local skill), Apify MCP (needs an Apify token), Claude Shorts (reverses Arabic caption word order).
+- Not installed: anything2explainer (PolyForm Noncommercial: commercial use needs the author's permission), Popost (works through a popost.ai account/API key), claude-animation-skills, iart motion-skills, claude-remotion-skill, transitions.dev (overlap), blender-skills (needs Blender running; the Higgsfield connector already has Blender skills).
+- Also not installed: OpenMotion (a hosted MCP service with OAuth sign-in, not a local skill), Apify MCP (needs an Apify token), Claude Shorts (reverses Arabic caption word order).
