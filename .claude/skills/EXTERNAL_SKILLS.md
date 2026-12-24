@@ -13,6 +13,7 @@ Copied from public GitHub repos on 2026-12-15 (shallow clone of the default bran
 | lemo-opuscar (launcher: clones the 99-style library to ~/lemo-opuscar on first use) | github.com/lemomo-ai/lemo-opuscar | code MIT, docs CC BY-NC 4.0; films you make are yours, commercial included | the library itself (fetched by scripts/setup.sh) |
 | pixelfx | github.com/patch-gg/pixelfx | MIT | library checkout (skill clones it when used) |
 | motionforge (toolkit vendored at /motionforge, launcher skill .claude/skills/motionforge) | github.com/aykutucesai/motionforge | MIT | docs, examples, preview GIFs |
+| rea-video (CLI: pip install from the repo, extra [ocr]) | github.com/JuneYaooo/rea-video | Apache-2.0 | docs, eval, i18n |
 
 Studio scripts need: `pip install numpy scipy skia-python uharfbuzz opencv-python-headless` + FFmpeg.
 
