@@ -21,6 +21,7 @@ Copied from public GitHub repos on 2026-12-15 (shallow clone of the default bran
 | motionmaxxing | github.com/Tejashmakwana/motionmaxxing | Apache-2.0 | docs |
 | explainer-video (clones its template library to ~/.cache on first use) | github.com/doorlessai/explainer-video | MIT | library |
 | cartoon-3d-short | github.com/mromidev/claude-animated-shorts | MIT | references/sheets (reference images) |
+| video-use, manim-video | github.com/browser-use/video-use | MIT | static, tests (transcription uses ELEVENLABS_API_KEY) |
 
 Studio scripts need: `pip install numpy scipy skia-python uharfbuzz opencv-python-headless` + FFmpeg.
 
