@@ -6,6 +6,7 @@
 #   piper-tts      : offline TTS, scratch voice only (Arabic voice: ar_JO kareem)
 # Usage: scripts/setup-ml-tools.sh [--piper-arabic]
 set -euo pipefail
+python3 -m pip install -U "earshot @ git+https://github.com/Leonxlnx/earshot"
 python3 -m pip install -U faster-whisper ultralytics silero-vad onnxruntime piper-tts
 if [ "${1:-}" = "--piper-arabic" ]; then
   d="${PIPER_VOICES:-$HOME/.local/share/piper}"; mkdir -p "$d"

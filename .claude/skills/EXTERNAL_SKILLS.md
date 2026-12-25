@@ -22,6 +22,7 @@ Copied from public GitHub repos on 2026-12-15 (shallow clone of the default bran
 | explainer-video (clones its template library to ~/.cache on first use) | github.com/doorlessai/explainer-video | MIT | library |
 | cartoon-3d-short | github.com/mromidev/claude-animated-shorts | MIT | references/sheets (reference images) |
 | video-use, manim-video | github.com/browser-use/video-use | MIT | static, tests (transcription uses ELEVENLABS_API_KEY) |
+| earshot, real-sound (CLI: pip install from the repo; the name on PyPI is another project) | github.com/Leonxlnx/earshot | MIT | package code (installed with pip) |
 
 Studio scripts need: `pip install numpy scipy skia-python uharfbuzz opencv-python-headless` + FFmpeg.
 
